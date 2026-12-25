@@ -29,6 +29,10 @@ namespace ERechnungPruefung.Models
 
         public DateTime? Faelligkeitsdatum { get; set; }
 
+        public DateTime? LeistungszeitraumVon { get; set; }
+        public DateTime? LeistungszeitraumBis { get; set; }
+        public string Leistungszeitraum => BillingPeriodFormatter.Format(LeistungszeitraumVon, LeistungszeitraumBis);
+
         public string LieferantIban { get; set; }
         public string LieferantBic { get; set; }
         public string LieferantKontoinhaber { get; set; }
@@ -47,6 +51,20 @@ namespace ERechnungPruefung.Models
         public decimal Einzelpreis { get; set; }
         public decimal Gesamtpreis { get; set; }
         public decimal Steuersatz { get; set; }
+        public DateTime? LeistungszeitraumVon { get; set; }
+        public DateTime? LeistungszeitraumBis { get; set; }
+        public string Leistungszeitraum => BillingPeriodFormatter.Format(LeistungszeitraumVon, LeistungszeitraumBis);
+    }
+
+    internal static class BillingPeriodFormatter
+    {
+        public static string Format(DateTime? von, DateTime? bis) => (von, bis) switch
+        {
+            (null, null) => "",
+            ({ } v, null) => $"ab {v:dd.MM.yyyy}",
+            (null, { } b) => $"bis {b:dd.MM.yyyy}",
+            ({ } v, { } b) => $"{v:dd.MM.yyyy} – {b:dd.MM.yyyy}"
+        };
     }
 
     public record ParseResult(bool Success, ERechnung Rechnung, string Message)

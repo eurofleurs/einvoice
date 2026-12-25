@@ -58,6 +58,7 @@
                             <RowDefinition Height="Auto"/>
                             <RowDefinition Height="Auto"/>
                             <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/>
                         </Grid.RowDefinitions>
                         <TextBlock Grid.Row="0" Grid.Column="0" Text="Rg. Nummer:" FontWeight="Bold" Margin="0,2" VerticalAlignment="Center"/>
                         <TextBox Grid.Row="0" Grid.Column="1" Text="{Binding Rechnungsnummer, Mode=OneWay}" IsReadOnly="True" Margin="0,2"/>
@@ -71,6 +72,8 @@
                         <TextBox Grid.Row="4" Grid.Column="1" Text="{Binding Nettobetrag, StringFormat=N2, Mode=OneWay}" IsReadOnly="True" Margin="0,2"/>
                         <TextBlock Grid.Row="5" Grid.Column="0" Text="Brutto:" FontWeight="Bold" Margin="0,2" VerticalAlignment="Center"/>
                         <TextBox Grid.Row="5" Grid.Column="1" Text="{Binding Bruttobetrag, StringFormat=N2, Mode=OneWay}" IsReadOnly="True" Margin="0,2"/>
+                        <TextBlock Grid.Row="6" Grid.Column="0" Text="Zeitraum:" FontWeight="Bold" Margin="0,2" VerticalAlignment="Center"/>
+                        <TextBox Grid.Row="6" Grid.Column="1" Text="{Binding Leistungszeitraum, Mode=OneWay}" IsReadOnly="True" Margin="0,2"/>
                     </Grid>
                 </StackPanel>
             </Grid>
@@ -111,6 +114,7 @@
                         </DataGridTextColumn.ElementStyle>
                     </DataGridTextColumn>
                     <DataGridTextColumn Header="Einheit" Binding="{Binding Einheit}" Width="60"/>
+                    <DataGridTextColumn Header="Zeitraum" Binding="{Binding Leistungszeitraum}" Width="140"/>
                     <DataGridTextColumn Header="Einzelpreis" Binding="{Binding Einzelpreis, StringFormat=N2}" Width="90">
                         <DataGridTextColumn.ElementStyle>
                             <Style TargetType="TextBlock">

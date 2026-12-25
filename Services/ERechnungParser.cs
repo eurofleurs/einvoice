@@ -14,6 +14,7 @@ namespace ERechnungPruefung.Services
     public class ERechnungParser
     {
         private const string UblInvoiceNs = "urn:oasis:names:specification:ubl:schema:xsd:Invoice-2";
+        private const string UblInvoiceRootName = "Invoice";
         private static readonly XNamespace _cbc = "urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2";
         private static readonly XNamespace _cac = "urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2";
         private static readonly byte[] _pdfSignature = "%PDF-"u8.ToArray();
@@ -61,7 +62,8 @@ namespace ERechnungPruefung.Services
             try
             {
                 var descriptor = InvoiceDescriptor.Load(stream);
-                return ParseResult.Ok(Map(descriptor));
+                var rechnung = Map(descriptor);
+                return HasRequiredInvoiceContent(rechnung) ? ParseResult.Ok(rechnung) : MissingRequiredContent();
             }
             catch (Exception ex)
             {
@@ -69,6 +71,12 @@ namespace ERechnungPruefung.Services
                     $"Die Rechnungsdaten liegen nicht im Format ZUGFeRD/XRechnung vor ({ex.Message}).");
             }
         }
+
+        private static ParseResult MissingRequiredContent() =>
+            ParseResult.Fail("Die Rechnungsdaten liegen nicht im Format ZUGFeRD/XRechnung vor (Rechnungsnummer oder Rechnungsdatum fehlt).");
+
+        private static bool HasRequiredInvoiceContent(ERechnung rechnung) =>
+            !string.IsNullOrWhiteSpace(rechnung.Rechnungsnummer) && rechnung.Rechnungsdatum.HasValue;
 
         private static bool IsUblInvoice(Stream stream)
         {
@@ -78,7 +86,7 @@ namespace ERechnungPruefung.Services
                 using var xr = XmlReader.Create(stream, settings);
                 while (xr.Read())
                     if (xr.NodeType == XmlNodeType.Element)
-                        return xr.NamespaceURI == UblInvoiceNs;
+                        return xr.NamespaceURI == UblInvoiceNs && xr.LocalName == UblInvoiceRootName;
             }
             catch { }
             return false;
@@ -131,6 +139,8 @@ namespace ERechnungPruefung.Services
                     Bruttobetrag = ParseDecimal(totals?.Element(_cbc + "PayableAmount")?.Value),
 
                     Faelligkeitsdatum = ParseDate(root?.Element(_cac + "PaymentMeans")?.Element(_cbc + "PaymentDueDate")?.Value),
+                    LeistungszeitraumVon = ParseDate(root?.Element(_cac + "InvoicePeriod")?.Element(_cbc + "StartDate")?.Value),
+                    LeistungszeitraumBis = ParseDate(root?.Element(_cac + "InvoicePeriod")?.Element(_cbc + "EndDate")?.Value),
 
                     LieferantIban = root?.Element(_cac + "PaymentMeans")?.Element(_cac + "PayeeFinancialAccount")?.Element(_cbc + "ID")?.Value,
                     LieferantBic = root?.Element(_cac + "PaymentMeans")?.Element(_cac + "PayeeFinancialAccount")?.Element(_cac + "FinancialInstitutionBranch")?.Element(_cbc + "ID")?.Value,
@@ -142,7 +152,7 @@ namespace ERechnungPruefung.Services
                         ?? new List<ERechnungPosition>()
                 };
 
-                return ParseResult.Ok(rechnung);
+                return HasRequiredInvoiceContent(rechnung) ? ParseResult.Ok(rechnung) : MissingRequiredContent();
             }
             catch (Exception ex)
             {
@@ -244,7 +254,9 @@ namespace ERechnungPruefung.Services
                 Einheit = TranslateUnitCode(qtyEl?.Attribute("unitCode")?.Value),
                 Einzelpreis = ParseDecimal(line.Element(_cac + "Price")?.Element(_cbc + "PriceAmount")?.Value),
                 Gesamtpreis = ParseDecimal(line.Element(_cbc + "LineExtensionAmount")?.Value),
-                Steuersatz = ParseDecimal(line.Element(_cac + "Item")?.Element(_cac + "ClassifiedTaxCategory")?.Element(_cbc + "Percent")?.Value)
+                Steuersatz = ParseDecimal(line.Element(_cac + "Item")?.Element(_cac + "ClassifiedTaxCategory")?.Element(_cbc + "Percent")?.Value),
+                LeistungszeitraumVon = ParseDate(line.Element(_cac + "InvoicePeriod")?.Element(_cbc + "StartDate")?.Value),
+                LeistungszeitraumBis = ParseDate(line.Element(_cac + "InvoicePeriod")?.Element(_cbc + "EndDate")?.Value)
             };
         }
 
@@ -287,6 +299,8 @@ namespace ERechnungPruefung.Services
             Bruttobetrag = d.GrandTotalAmount ?? 0m,
 
             Faelligkeitsdatum = d.PaymentTerms?.FirstOrDefault()?.DueDate,
+            LeistungszeitraumVon = d.BillingPeriodStart,
+            LeistungszeitraumBis = d.BillingPeriodEnd,
 
             LieferantIban = d.GetCreditorFinancialAccounts()?.FirstOrDefault()?.IBAN,
             LieferantBic = d.GetCreditorFinancialAccounts()?.FirstOrDefault()?.BIC,
@@ -305,7 +319,9 @@ namespace ERechnungPruefung.Services
             Einheit = TranslateUnitCode(item.UnitCode?.ToString()),
             Einzelpreis = item.NetUnitPrice,
             Gesamtpreis = item.LineTotalAmount ?? 0m,
-            Steuersatz = item.TaxPercent
+            Steuersatz = item.TaxPercent,
+            LeistungszeitraumVon = item.BillingPeriodStart,
+            LeistungszeitraumBis = item.BillingPeriodEnd
         };
 
         private static readonly Dictionary<string, string> _unitCodeMap = new(StringComparer.OrdinalIgnoreCase)
